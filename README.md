@@ -3,8 +3,8 @@
 板橋「縵庭吾境」（甘霖建設，永翠路 × 香社一路）依傢俱配置參考圖建的 3D 虛擬參觀空間，
 可以多人連線一起逛、聊天、切換 A3（26.21坪 2+1房）/ A1（35.32坪 3房）兩戶。
 
-- GitHub Pages：https://t1ina2003.github.io/261218_Manting_3D_Tour_TW/
-- Cloudflare 鏡像：https://manting-3d-tour.t1ina2003.workers.dev/
+- **主力（Cloudflare）**：https://manting-3d-tour.t1ina2003.workers.dev/
+- GitHub Pages（備援）：https://t1ina2003.github.io/261218_Manting_3D_Tour_TW/
 - 邀請朋友：站內「邀請朋友」複製連結（帶房間碼），朋友打開就進同一個房間
 
 ## 建模方法（為什麼不用文生 3D）
@@ -28,7 +28,7 @@ GPT-6 Astra 在 Blender 裡出名的是「寫 bpy 程式建模」而不是吐一
 ## 多人連線架構
 
 GitHub Pages 是靜態站、不能跑伺服器，所以即時連線走 Cloudflare：
-前端（Pages / Workers 靜態鏡像）→ `wss://manting-3d-relay.t1ina2003.workers.dev/room/<房間碼>`
+前端（Cloudflare Worker + KV 靜態檔，GitHub Pages 備援）→ `wss://manting-3d-relay.t1ina2003.workers.dev/room/<房間碼>`
 → Durable Object 房間廣播位置與聊天。協定與部署見 `relay/README.md`，
 雙客戶端測試：`node relay/test.mjs wss://manting-3d-relay.t1ina2003.workers.dev`
 
