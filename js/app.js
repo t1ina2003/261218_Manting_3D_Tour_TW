@@ -80,7 +80,7 @@ function cyl(parent, r1, r2, h, x, y, z, color, seg = 20) {
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
   parent.add(m); return m;
 }
-function textSprite(text, { size = 44, fg = '#2b2118', bg = 'rgba(255,250,242,0.88)', pad = 16, scale = 1 } = {}) {
+function textSprite(text, { size = 44, fg = '#2b2118', bg = 'rgba(255,250,242,0.88)', pad = 16, scale = 1, depthTest = false } = {}) {
   const c = document.createElement('canvas'); const g = c.getContext('2d');
   g.font = `600 ${size}px "PingFang TC","Noto Sans TC",sans-serif`;
   const w = Math.ceil(g.measureText(text).width) + pad * 2;
@@ -92,7 +92,7 @@ function textSprite(text, { size = 44, fg = '#2b2118', bg = 'rgba(255,250,242,0.
   g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle';
   g2.fillText(text, c.width / 2, c.height / 2 + 2);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest }));
   const h = 0.34 * scale; sp.scale.set(h * c.width / c.height, h, 1);
   sp.renderOrder = 10;
   return sp;
@@ -284,7 +284,7 @@ function buildFurniture(parent, f) {
 }
 
 // ---------- 戶型建模 ----------
-let unitGroup = null, wallsGroup = null, colliders = [], currentUnit = null;
+let unitGroup = null, wallsGroup = null, ceilingGroup = null, colliders = [], currentUnit = null;
 const FLOOR_COLORS = { wood: '#c69a68', tile: '#ddd6c9', bath: '#8d979c', balcony: '#b7b0a4', rug: '#e0d2ba' };
 
 function woodTexture() {
@@ -309,7 +309,7 @@ function buildUnit(key) {
   const u = state.layout.units[key];
   currentUnit = u;
   if (unitGroup) { scene.remove(unitGroup); }
-  unitGroup = new THREE.Group(); wallsGroup = new THREE.Group();
+  unitGroup = new THREE.Group(); wallsGroup = new THREE.Group(); ceilingGroup = new THREE.Group();
   colliders = [];
   const ceil = u.ceiling || 3.4;
 
@@ -323,7 +323,7 @@ function buildUnit(key) {
     m.position.set(f.x + f.w / 2, -0.04, f.z + f.d / 2);
     m.receiveShadow = true; unitGroup.add(m);
     if (f.label) {
-      const sp = textSprite(f.label, { scale: 0.85 });
+      const sp = textSprite(f.label, { scale: 0.7, depthTest: true });
       sp.position.set(f.x + f.w / 2, 2.55, f.z + f.d / 2);
       sp.material.opacity = 0.92; unitGroup.add(sp);
     }
@@ -368,6 +368,19 @@ function buildUnit(key) {
   beam(u.width / 2, 0.1, u.width, 0.2); beam(u.width / 2, u.depth - 0.1, u.width, 0.2);
   beam(0.1, u.depth / 2, 0.2, u.depth); beam(u.width - 0.1, u.depth / 2, 0.2, u.depth);
   unitGroup.add(wallsGroup);
+  // 天花板：不投陰影（保留採光），俯瞰模式隱藏
+  const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(u.width, 0.08, u.depth),
+    new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.95 }));
+  ceilMesh.position.set(u.width / 2, ceil + 0.04, u.depth / 2);
+  ceilingGroup.add(ceilMesh);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffdf9e, emissiveIntensity: 1.6 });
+  for (const f of u.floors) {
+    if (!f.label || f.mat === 'balcony') continue;
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), lampMat);
+    lamp.position.set(f.x + f.w / 2, ceil - 0.03, f.z + f.d / 2);
+    ceilingGroup.add(lamp);
+  }
+  unitGroup.add(ceilingGroup);
 
   for (const f of u.furniture) {
     buildFurniture(unitGroup, f);
@@ -481,7 +494,7 @@ function stepMovement(dt) {
   f += -joyVec.y; s += joyVec.x;
   const m = Math.hypot(f, s); if (m < 0.05) return;
   f /= Math.max(1, m); s /= Math.max(1, m);
-  const speed = (keys['shift'] ? 4.6 : 2.3) * dt;
+  const speed = (keys['shift'] ? 4.8 : 2.6) * dt;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
   // yaw=PI 面向北(-z)
   state.pos.x += (-sin * f + cos * s) * speed;
@@ -645,6 +658,7 @@ $('enter').onclick = () => {
   state.name = ($('nick').value.trim() || state.name).slice(0, 16);
   localStorage.setItem('manting-nick', state.name);
   state.entered = true;
+  state.overview = false; $('btnView').textContent = '俯瞰'; $('btnView').classList.remove('on');
   $('start').style.display = 'none';
   connect();
   renderPeers();
@@ -662,6 +676,7 @@ function animate() {
   const targetScale = state.overview ? 0.3 : 1;
   wallScale += (targetScale - wallScale) * Math.min(1, dt * 6);
   if (wallsGroup) wallsGroup.scale.y = wallScale;
+  if (ceilingGroup) ceilingGroup.visible = wallScale > 0.85;
 
   if (state.overview && currentUnit) {
     const cx = currentUnit.width / 2, cz = currentUnit.depth / 2;
@@ -714,6 +729,6 @@ function animate() {
   buildEnvironment(u.width / 2, u.depth / 2);
   buildUnit(state.unit);
   if (u.spawn) teleport(u.spawn.x, u.spawn.z, u.spawn.yaw);
-  state.overview = true; $('btnView').textContent = '第一人稱'; $('btnView').classList.add('on');
+  state.overview = false; $('btnView').textContent = '俯瞰'; $('btnView').classList.remove('on');
   animate();
 })();

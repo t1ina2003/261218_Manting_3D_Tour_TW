@@ -346,14 +346,14 @@ export class Room {
       const text = sanitizeText(data.text, MAX_CHAT_CHARS);
       if (!text) return;
 
-      // chat 廣播給房內所有連線（含發送者），並由伺服器蓋上 id / name / color 防偽造
+      // chat 廣播給房內其他連線（發送者前端已本端顯示，避免重複），伺服器蓋 id/name/color 防偽造
       this.#broadcast({
         t: "chat",
         id: peer.id,
         name: peer.name,
         color: peer.color,
         text,
-      });
+      }, ws);
     }
   }
 

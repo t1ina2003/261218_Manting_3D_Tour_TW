@@ -57,6 +57,12 @@ body.touch #joy{display:block}
 .unitrow{display:flex;gap:8px;margin-bottom:12px}
 .unitrow button{flex:1;padding:10px;border-radius:10px}
 #cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 4px rgba(0,0,0,.5);transform:translate(-50%,-50%);z-index:5;pointer-events:none}
+@media(max-width:640px){
+  #title p{display:none}
+  #title h1{font-size:15px}
+  #topbtns button{font-size:12px;padding:6px 9px}
+  #presence{top:calc(118px + env(safe-area-inset-top));max-width:42vw;font-size:11.5px}
+}
 @media(min-width:760px){#info{left:auto;width:400px}#title h1{font-size:19px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -98,7 +104,7 @@ body.touch #joy{display:block}
       <button id="pickA1">A1戶<br><small>35.32坪・3房</small></button>
     </div>
     <input id="nick" maxlength="16" placeholder="你的暱稱">
-    <button id="enter">進 入 參 觀</button>
+    <button id="enter">走 進 去 逛</button>
     <div class="how">
       🖥 電腦：WASD / 方向鍵移動，拖曳滑鼠轉頭，Shift 快走<br>
       📱 手機：左下搖桿移動，拖曳畫面轉頭<br>
@@ -107,6 +113,6 @@ body.touch #joy{display:block}
   </div>
 </div>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>
