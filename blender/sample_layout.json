@@ -1,0 +1,80 @@
+{
+  "units": {
+    "A3": {
+      "width": 4,
+      "depth": 3,
+      "ceiling": 3.4,
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "w": 4,
+          "d": 3,
+          "mat": "wood"
+        }
+      ],
+      "walls": [
+        {
+          "x1": 0,
+          "z1": 0,
+          "x2": 4,
+          "z2": 0,
+          "t": 0.15,
+          "h": 3.4,
+          "kind": "window"
+        }
+      ],
+      "furniture": [
+        {
+          "type": "bed",
+          "x": 2,
+          "z": 1.5,
+          "rot": 0,
+          "w": 1.6,
+          "d": 2,
+          "h": 0.6,
+          "color": "#cbb79a"
+        }
+      ],
+      "tour": []
+    },
+    "A1": {
+      "width": 4,
+      "depth": 3,
+      "ceiling": 3.4,
+      "floors": [
+        {
+          "x": 0,
+          "z": 0,
+          "w": 4,
+          "d": 3,
+          "mat": "wood"
+        }
+      ],
+      "walls": [
+        {
+          "x1": 0,
+          "z1": 0,
+          "x2": 4,
+          "z2": 0,
+          "t": 0.15,
+          "h": 3.4,
+          "kind": "window"
+        }
+      ],
+      "furniture": [
+        {
+          "type": "door",
+          "x": 2,
+          "z": 1.5,
+          "rot": 0,
+          "w": 0.9,
+          "d": 0.04,
+          "h": 2.1,
+          "color": "#cbb79a"
+        }
+      ],
+      "tour": []
+    }
+  }
+}

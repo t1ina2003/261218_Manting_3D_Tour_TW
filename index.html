@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>縵庭吾境｜3D 多人參觀 A1・A3</title>
+<meta name="description" content="板橋縵庭吾境 A1、A3 戶格局 3D 虛擬參觀，可多人連線一起逛。">
+<style>
+:root{--ink:#2b2118;--paper:rgba(255,250,242,.92);--accent:#a85b2a;--accent2:#7a4a21;--line:rgba(90,60,30,.18)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:#dfe9ec}
+#scene{position:fixed;inset:0;touch-action:none}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(60,40,20,.16);backdrop-filter:blur(8px)}
+#topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:10}
+#title{pointer-events:auto;padding:8px 12px;min-width:0}
+#title h1{font-size:17px;margin:0;letter-spacing:.14em;white-space:nowrap}
+#title p{margin:2px 0 0;font-size:11px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#topbtns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#presence{position:fixed;top:calc(86px + env(safe-area-inset-top));right:10px;z-index:10;padding:8px 10px;font-size:12px;max-width:46vw}
+#presence .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c0392b;margin-right:5px}
+#presence.online .dot{background:#2e9e5b}
+#peers{margin-top:4px;display:flex;flex-direction:column;gap:3px}
+.peer{display:flex;align-items:center;gap:6px;cursor:pointer}
+.peer i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.peer small{opacity:.6}
+#tour{position:fixed;left:10px;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:6px;overflow-x:auto;padding:2px;z-index:9;scrollbar-width:none}
+#tour::-webkit-scrollbar{display:none}
+#tour button{flex:none;font-size:12px;padding:6px 11px}
+#chatbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:6px;z-index:10}
+#chatlog{position:fixed;left:10px;bottom:calc(118px + env(safe-area-inset-bottom));z-index:9;max-width:min(78vw,380px);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.msg{background:rgba(43,33,24,.72);color:#fff7ea;border-radius:10px;padding:5px 9px;font-size:12.5px;line-height:1.45;word-break:break-word}
+.msg b{color:#ffc98a}
+#chatinput{flex:1;border:1px solid var(--line);border-radius:999px;padding:10px 14px;font:inherit;font-size:14px;background:var(--paper);min-width:0}
+#send{background:var(--accent);color:#fff;border-color:var(--accent);padding:10px 16px}
+#joy{position:fixed;left:18px;bottom:calc(128px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;background:rgba(255,250,242,.35);border:1px solid rgba(90,60,30,.3);z-index:8;display:none;touch-action:none}
+#stick{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:rgba(168,91,42,.85);transform:translate(-50%,-50%)}
+body.touch #joy{display:block}
+#toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:11;padding:9px 14px;font-size:13px;max-width:88vw;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+#info{position:fixed;inset:auto 10px calc(64px + env(safe-area-inset-bottom)) 10px;z-index:12;padding:14px 16px;max-height:62vh;overflow:auto;display:none;font-size:13.5px;line-height:1.65}
+#info.show{display:block}
+#info h2{margin:0 0 6px;font-size:16px;letter-spacing:.1em}
+#info table{width:100%;border-collapse:collapse;font-size:13px}
+#info td,#info th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+#info img{width:100%;border-radius:10px;margin-top:8px}
+#info a{color:var(--accent2)}
+#start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,rgba(43,33,24,.55),rgba(122,74,33,.35));padding:18px}
+#start .card{max-width:420px;width:100%;padding:22px;text-align:center}
+#start h1{margin:0;font-size:26px;letter-spacing:.3em}
+#start .sub{opacity:.75;font-size:13px;margin:6px 0 16px;line-height:1.7}
+#nick{width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);font:inherit;font-size:15px;text-align:center;margin-bottom:10px}
+#enter{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;font-size:16px;letter-spacing:.2em}
+#start .how{font-size:12px;opacity:.7;line-height:1.8;margin-top:14px;text-align:left}
+.unitrow{display:flex;gap:8px;margin-bottom:12px}
+.unitrow button{flex:1;padding:10px;border-radius:10px}
+#cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 4px rgba(0,0,0,.5);transform:translate(-50%,-50%);z-index:5;pointer-events:none}
+@media(min-width:760px){#info{left:auto;width:400px}#title h1{font-size:19px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="cross"></div>
+
+<div id="topbar">
+  <div id="title" class="panel"><h1>縵庭吾境</h1><p id="subtitle">板橋・永翠路×香社一路｜3D 多人參觀</p></div>
+  <div id="topbtns">
+    <button id="btnA3">A3 26.21坪</button>
+    <button id="btnA1">A1 35.32坪</button>
+    <button id="btnView">俯瞰</button>
+    <button id="btnInvite">邀請朋友</button>
+    <button id="btnInfo">格局・價格</button>
+  </div>
+</div>
+
+<div id="presence" class="panel"><span class="dot"></span><span id="connText">連線中…</span><div id="peers"></div></div>
+<div id="chatlog"></div>
+<div id="tour"></div>
+<div id="toast" class="panel"></div>
+<div id="joy"><div id="stick"></div></div>
+
+<div id="chatbar">
+  <input id="chatinput" maxlength="200" placeholder="跟一起逛的人說話…（Enter 送出）" autocomplete="off">
+  <button id="send">送出</button>
+</div>
+
+<div id="info" class="panel"></div>
+
+<div id="start">
+  <div class="card panel">
+    <h1>縵庭吾境</h1>
+    <div class="sub">甘霖建設｜板橋江翠北側<br>依格局圖建的 3D 虛擬空間，可以多人一起逛</div>
+    <div class="unitrow">
+      <button id="pickA3">A3戶<br><small>26.21坪・2+1房</small></button>
+      <button id="pickA1">A1戶<br><small>35.32坪・3房</small></button>
+    </div>
+    <input id="nick" maxlength="16" placeholder="你的暱稱">
+    <button id="enter">進 入 參 觀</button>
+    <div class="how">
+      🖥 電腦：WASD / 方向鍵移動，拖曳滑鼠轉頭，Shift 快走<br>
+      📱 手機：左下搖桿移動，拖曳畫面轉頭<br>
+      👥 把「邀請朋友」連結傳給朋友，進同一個房間就能看到彼此、聊天
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
