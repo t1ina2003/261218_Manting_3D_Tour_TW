@@ -12,7 +12,8 @@ def H(z, x1, x2, kind="wall", t=0.15, openings=()):
     segs, cur = [], x1
     for a, b, k in sorted(openings):
         if a > cur: segs.append(dict(x1=cur, z1=z, x2=a, z2=z, h=3.4, t=t, kind=kind))
-        if k != "door": segs.append(dict(x1=a, z1=z, x2=b, z2=z, h=3.4, t=t, kind=k))
+        if k == "door": segs.append(dict(x1=a, z1=z, x2=b, z2=z, h=1.25, y0=2.15, t=t, kind="wall"))  # 門楣
+        else: segs.append(dict(x1=a, z1=z, x2=b, z2=z, h=3.4, t=t, kind=k))
         cur = max(cur, b)
     if cur < x2: segs.append(dict(x1=cur, z1=z, x2=x2, z2=z, h=3.4, t=t, kind=kind))
     return segs
@@ -21,7 +22,8 @@ def V(x, z1, z2, kind="wall", t=0.15, openings=()):
     segs, cur = [], z1
     for a, b, k in sorted(openings):
         if a > cur: segs.append(dict(x1=x, z1=cur, x2=x, z2=a, h=3.4, t=t, kind=kind))
-        if k != "door": segs.append(dict(x1=x, z1=a, x2=x, z2=b, h=3.4, t=t, kind=k))
+        if k == "door": segs.append(dict(x1=x, z1=a, x2=x, z2=b, h=1.25, y0=2.15, t=t, kind="wall"))
+        else: segs.append(dict(x1=x, z1=a, x2=x, z2=b, h=3.4, t=t, kind=k))
         cur = max(cur, b)
     if cur < z2: segs.append(dict(x1=x, z1=cur, x2=x, z2=z2, h=3.4, t=t, kind=kind))
     return segs

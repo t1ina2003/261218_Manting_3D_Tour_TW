@@ -83,7 +83,7 @@ def wall(collection, row, ceiling):
     t = row.get("t", .15)
     add = frame(collection, kind, x+dx/2, z+dz/2, atan2(-dz, dx))
     if kind not in ("window", "glass"):
-        add(length, t, h, "#efeae1")
+        add(length, t, h, "#efeae1", bottom=row.get("y0", 0))
         return
     sill, lintel = (.9, .35) if kind == "window" else (0, 0)
     if sill:

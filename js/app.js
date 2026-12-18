@@ -47,7 +47,7 @@ const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 4
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 pmrem.dispose();
-scene.environmentIntensity = 0.32;
+scene.environmentIntensity = 0.16;
 // 天空漸層穹頂
 const skyUniforms = {
   top: { value: new THREE.Color(0x7fb2d9) },
@@ -67,10 +67,10 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.Shad
 }));
 scene.add(sky);
 
-const hemi = new THREE.HemisphereLight(0xeaf2f8, 0x9a8a72, 0.38);
+const hemi = new THREE.HemisphereLight(0xeaf2f8, 0x9a8a72, 0.16);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe7bd, 3.4);
-sun.position.set(20, 26, -13);
+const sun = new THREE.DirectionalLight(0xffe2b0, 4.4);
+sun.position.set(17, 15, 21);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
@@ -86,11 +86,11 @@ scene.add(fill);
 // 室內崁燈（buildUnit 依房間建立，時段切換調強度）
 let lampLights = [], lampMat = null;
 const TIME_PRESETS = {
-  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [20, 26, -13], sun: 3.4, sunColor: 0xffe7bd, hemi: 0.38, env: 0.32, lamp: 2.5, emissive: 0.7, exposure: 1.05,
+  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [17, 15, 21], sun: 4.4, sunColor: 0xffe2b0, hemi: 0.16, env: 0.16, lamp: 0, emissive: 0.15, exposure: 1.02,
             skyTop: 0x7fb2d9, skyHor: 0xe8eef0, fog: 0xd8e4ea },
-  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 7.5, 10], sun: 3.1, sunColor: 0xffa04d, hemi: 0.22, env: 0.2, lamp: 7, emissive: 1.8, exposure: 1.08,
+  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 6.5, 12], sun: 3.6, sunColor: 0xff9a42, hemi: 0.12, env: 0.12, lamp: 10, emissive: 2.2, exposure: 1.05,
             skyTop: 0x5d7fb8, skyHor: 0xffc98a, fog: 0xe8c9a8 },
-  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.22, sunColor: 0x9db8dd, hemi: 0.1, env: 0.08, lamp: 15, emissive: 2.6, exposure: 1.12,
+  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.18, sunColor: 0x9db8dd, hemi: 0.06, env: 0.05, lamp: 24, emissive: 3.2, exposure: 1.1,
             skyTop: 0x0d1830, skyHor: 0x2c3d5c, fog: 0x1c2a44 },
 };
 let timeMode = 'day';
@@ -296,8 +296,8 @@ function buildUnit(key) {
       box(seg, len, h, t, 0, h / 2, 0, extColor);
       box(seg, len, 0.06, t + 0.08, 0, h + 0.03, 0, '#8a6f52');
     } else {
-      box(seg, len, h, t, 0, h / 2, 0, t > 0.14 ? extColor : wallColor);
-      box(seg, len, 0.12, t + 0.03, 0, 0.06, 0, '#a98a68', { cast: false }); // 踢腳板
+      box(seg, len, h, t, 0, (wl.y0 || 0) + h / 2, 0, t > 0.14 ? extColor : wallColor);
+      if (!wl.y0) box(seg, len, 0.12, t + 0.03, 0, 0.06, 0, '#a98a68', { cast: false }); // 踢腳板
     }
     wallsGroup.add(seg);
     colliders.push({ x1: wl.x1, z1: wl.z1, x2: wl.x2, z2: wl.z2, r: t / 2 });
