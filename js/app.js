@@ -86,11 +86,11 @@ scene.add(fill);
 // 室內崁燈（buildUnit 依房間建立，時段切換調強度）
 let lampLights = [], lampMat = null;
 const TIME_PRESETS = {
-  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [17, 15, 21], sun: 4.4, sunColor: 0xffe2b0, hemi: 0.16, env: 0.16, lamp: 0, emissive: 0.15, exposure: 1.02,
+  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [19, 10, 23], sun: 4.6, sunColor: 0xffe2b0, hemi: 0.3, env: 0.24, lamp: 1.4, emissive: 0.3, exposure: 1.04,
             skyTop: 0x7fb2d9, skyHor: 0xe8eef0, fog: 0xd8e4ea },
-  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 6.5, 12], sun: 3.6, sunColor: 0xff9a42, hemi: 0.12, env: 0.12, lamp: 10, emissive: 2.2, exposure: 1.05,
+  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 6.5, 12], sun: 3.8, sunColor: 0xff9a42, hemi: 0.16, env: 0.14, lamp: 5, emissive: 2.2, exposure: 1.05,
             skyTop: 0x5d7fb8, skyHor: 0xffc98a, fog: 0xe8c9a8 },
-  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.18, sunColor: 0x9db8dd, hemi: 0.06, env: 0.05, lamp: 24, emissive: 3.2, exposure: 1.1,
+  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.18, sunColor: 0x9db8dd, hemi: 0.05, env: 0.05, lamp: 11, emissive: 3.2, exposure: 1.08,
             skyTop: 0x0d1830, skyHor: 0x2c3d5c, fog: 0x1c2a44 },
 };
 let timeMode = 'day';
@@ -320,8 +320,8 @@ function buildUnit(key) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), lampMat);
     lamp.position.set(f.x + f.w / 2, ceil - 0.03, f.z + f.d / 2);
     ceilingGroup.add(lamp);
-    const pl = new THREE.PointLight(0xffe2b0, TIME_PRESETS[timeMode].lamp, 8.5, 1.9);
-    pl.position.set(f.x + f.w / 2, ceil - 0.35, f.z + f.d / 2);
+    const pl = new THREE.PointLight(0xffe2b0, TIME_PRESETS[timeMode].lamp, 5.6, 2.15);
+    pl.position.set(f.x + f.w / 2, ceil - 0.55, f.z + f.d / 2);
     ceilingGroup.add(pl); lampLights.push(pl);
   }
   unitGroup.add(ceilingGroup);
