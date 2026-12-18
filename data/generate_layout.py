@@ -102,7 +102,7 @@ A3 = dict(
     walls=a3_walls, furniture=a3_furn,
     tour=[
         dict(label="玄關", x=3.48, z=6.35, yaw=0, note="進門直通客餐廳，格局方正、幾乎無走道浪費"),
-        dict(label="客廳", x=4.1, z=6.2, yaw=-0.5, note="沙發面西電視牆，南面落地窗採光"),
+        dict(label="客廳", x=5.3, z=6.35, yaw=1.15, note="沙發面西電視牆，南面落地窗採光"),
         dict(label="餐廳廚房", x=3.9, z=3.3, yaw=0, note="餐桌靠北窗，廚房流理台沿東牆一字排開"),
         dict(label="主臥", x=6.0, z=2.9, yaw=0.4, note="東北角主臥，北、東雙面開窗，含套衛"),
         dict(label="次臥", x=2.2, z=4.0, yaw=1.2, note="西側次臥連工作陽台，洗衣曬衣動線短"),
@@ -188,7 +188,7 @@ A1 = dict(
     walls=a1_walls, furniture=a1_furn,
     tour=[
         dict(label="玄關", x=10.0, z=7.42, yaw=R90, note="東南進門，長玄關把落塵區和生活區分開"),
-        dict(label="客廳", x=7.3, z=3.3, yaw=0, note="東北角客廳，北、東雙面採光"),
+        dict(label="客廳", x=6.1, z=3.35, yaw=-1.15, note="東北角客廳，北、東雙面採光"),
         dict(label="餐廳", x=5.05, z=5.7, yaw=0, note="六人餐桌，連通客廳與廚房"),
         dict(label="廚房", x=4.1, z=6.35, yaw=math.pi, note="南面廚房加中島，旁邊就是工作陽台"),
         dict(label="主臥", x=3.1, z=3.0, yaw=-0.7, note="西北主臥含更衣間與浴缸套衛"),
