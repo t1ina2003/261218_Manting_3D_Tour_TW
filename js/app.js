@@ -30,10 +30,11 @@ if (isTouch) document.body.classList.add('touch');
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.75 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // 場景靜態，陰影只在切戶/切時段時重繪
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -45,6 +46,7 @@ const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 4
 // PBR 環境反射（金屬/玻璃/檯面有真實反光，效能成本低）
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
 scene.environmentIntensity = 0.32;
 // 天空漸層穹頂
 const skyUniforms = {
@@ -106,6 +108,7 @@ function applyTime(mode) {
   skyUniforms.sunDir.value.copy(sun.position).normalize();
   scene.fog.color.set(p.fog);
   for (const l of lampLights) l.intensity = p.lamp;
+  renderer.shadowMap.needsUpdate = true;
   if (lampMat) lampMat.emissiveIntensity = p.emissive;
   const b = document.getElementById('btnTime');
   if (b) b.textContent = p.next;
@@ -313,7 +316,7 @@ function buildUnit(key) {
   lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffdf9e, emissiveIntensity: 0.7 });
   lampLights = [];
   for (const f of u.floors) {
-    if (!f.label || f.mat === 'balcony') continue;
+    if (!f.label || f.mat === 'balcony' || f.mat === 'bath' || f.label.includes('更衣')) continue; // 主要空間才放即時光源
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), lampMat);
     lamp.position.set(f.x + f.w / 2, ceil - 0.03, f.z + f.d / 2);
     ceilingGroup.add(lamp);
@@ -361,6 +364,7 @@ function buildUnit(key) {
   $('pickA3').classList.toggle('on', key === 'A3');
   $('pickA1').classList.toggle('on', key === 'A1');
   $('subtitle').textContent = `${u.name} ${u.ping}坪・${u.roomsText}｜房間 ${state.room}`;
+  renderer.shadowMap.needsUpdate = true;
   renderInfo();
 }
 
@@ -598,6 +602,7 @@ $('btnTime').onclick = () => {
 };
 $('btnView').onclick = () => {
   state.overview = !state.overview;
+  renderer.shadowMap.needsUpdate = true;
   $('btnView').textContent = state.overview ? '第一人稱' : '俯瞰';
   $('btnView').classList.toggle('on', state.overview);
   if (state.overview) toast('俯瞰模式：拖曳旋轉、滾輪縮放；點下方看點回到室內');
