@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { buildFurniture } from './furniture.js?v=4';
+import { buildFurniture } from './furniture.js?v=5';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { makeTextures } from './textures.js?v=5';
 
 // 縵庭吾境 3D 多人參觀
 // 建模：data/layout.json 參數化資料（與 blender/build_blender.py 共用同一份）→ Three.js 程序化建模
@@ -33,26 +35,81 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('scene').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfe0e8);
-scene.fog = new THREE.Fog(0xcfe0e8, 40, 140);
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 300);
+scene.fog = new THREE.Fog(0xd8e4ea, 55, 160);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 400);
+// PBR 環境反射（金屬/玻璃/檯面有真實反光，效能成本低）
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.32;
+// 天空漸層穹頂
+const skyUniforms = {
+  top: { value: new THREE.Color(0x7fb2d9) },
+  horizon: { value: new THREE.Color(0xe8eef0) },
+  sunDir: { value: new THREE.Vector3(0.55, 0.62, -0.4).normalize() },
+  sunColor: { value: new THREE.Color(0xffe9c4) },
+};
+const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `varying vec3 vDir; uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunColor;
+    void main(){ float h = clamp(vDir.y, -0.08, 1.0);
+      vec3 col = mix(horizon, top, pow(max(h, 0.0), 0.62));
+      float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+      col += sunColor * (pow(s, 350.0) * 1.6 + pow(s, 18.0) * 0.28);
+      gl_FragColor = vec4(col, 1.0); }`,
+}));
+scene.add(sky);
 
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a97a3, 1.05));
-const sun = new THREE.DirectionalLight(0xffe3b3, 2.4);
-sun.position.set(18, 26, -14); // 北東向日照
+const hemi = new THREE.HemisphereLight(0xeaf2f8, 0x9a8a72, 0.38);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe7bd, 3.4);
+sun.position.set(20, 26, -13);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
-sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
-sun.shadow.bias = -0.0004;
+sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
+sun.shadow.camera.near = 4; sun.shadow.camera.far = 70;
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 3;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xdfeaf5, 0.55);
-fill.position.set(-12, 18, 16);
+const fill = new THREE.DirectionalLight(0xcfe0ee, 0.18);
+fill.position.set(-14, 16, 18);
 scene.add(fill);
+// 室內崁燈（buildUnit 依房間建立，時段切換調強度）
+let lampLights = [], lampMat = null;
+const TIME_PRESETS = {
+  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [20, 26, -13], sun: 3.4, sunColor: 0xffe7bd, hemi: 0.38, env: 0.32, lamp: 2.5, emissive: 0.7, exposure: 1.05,
+            skyTop: 0x7fb2d9, skyHor: 0xe8eef0, fog: 0xd8e4ea },
+  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 7.5, 10], sun: 3.1, sunColor: 0xffa04d, hemi: 0.22, env: 0.2, lamp: 7, emissive: 1.8, exposure: 1.08,
+            skyTop: 0x5d7fb8, skyHor: 0xffc98a, fog: 0xe8c9a8 },
+  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.22, sunColor: 0x9db8dd, hemi: 0.1, env: 0.08, lamp: 15, emissive: 2.6, exposure: 1.12,
+            skyTop: 0x0d1830, skyHor: 0x2c3d5c, fog: 0x1c2a44 },
+};
+let timeMode = 'day';
+function applyTime(mode) {
+  timeMode = mode;
+  const p = TIME_PRESETS[mode];
+  sun.position.set(...p.sunPos);
+  sun.intensity = p.sun; sun.color.set(p.sunColor);
+  hemi.intensity = p.hemi;
+  scene.environmentIntensity = p.env;
+  renderer.toneMappingExposure = p.exposure;
+  skyUniforms.top.value.set(p.skyTop);
+  skyUniforms.horizon.value.set(p.skyHor);
+  skyUniforms.sunColor.value.set(p.sunColor);
+  skyUniforms.sunDir.value.copy(sun.position).normalize();
+  scene.fog.color.set(p.fog);
+  for (const l of lampLights) l.intensity = p.lamp;
+  if (lampMat) lampMat.emissiveIntensity = p.emissive;
+  const b = document.getElementById('btnTime');
+  if (b) b.textContent = p.next;
+}
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -60,11 +117,17 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+const TEX = makeTextures(THREE);
 // ---------- helpers ----------
 const matCache = new Map();
 function mat(color, rough = 0.85, metal = 0) {
   const k = color + rough + metal;
-  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
+  if (!matCache.has(k)) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMapIntensity: 0.55 });
+    if (rough >= 0.92 && metal === 0) { m.map = TEX.fabric; }       // 布料/牆面細織紋
+    else if (rough >= 0.8 && metal === 0) { m.map = TEX.wall; }     // 一般表面微噪點
+    matCache.set(k, m);
+  }
   return matCache.get(k);
 }
 function box(parent, w, h, d, x, y, z, color, opts = {}) {
@@ -108,7 +171,9 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ---------- 周邊環境（香社一路在北、永翠路在東）----------
 function buildEnvironment(cx, cz) {
   const g = new THREE.Group();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), mat(0xb9c4a8, 1));
+  const grassTex = TEX.grass.clone(); grassTex.needsUpdate = true; grassTex.repeat.set(60, 60);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshStandardMaterial({ map: grassTex, color: 0xaebf9d, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.06, cz);
   ground.receiveShadow = true; g.add(ground);
   // 基地台座
@@ -181,8 +246,15 @@ function buildUnit(key) {
     let material;
     if (f.mat === 'wood') {
       const t = woodTex.clone(); t.needsUpdate = true; t.repeat.set(f.w / 1.6, f.d / 1.6);
-      material = new THREE.MeshStandardMaterial({ map: t, roughness: 0.75 });
-    } else material = mat(FLOOR_COLORS[f.mat] || '#ddd6c9', f.mat === 'bath' ? 0.45 : 0.9);
+      material = new THREE.MeshStandardMaterial({ map: t, roughness: 0.52, envMapIntensity: 0.7 });
+    } else {
+      const texMap = { bath: TEX.tile, balcony: TEX.concrete, tile: TEX.marble }[f.mat];
+      if (texMap) {
+        const t = texMap.clone(); t.needsUpdate = true;
+        t.repeat.set(Math.max(1, f.w / 1.2), Math.max(1, f.d / 1.2));
+        material = new THREE.MeshStandardMaterial({ map: t, color: FLOOR_COLORS[f.mat] || '#ffffff', roughness: f.mat === 'bath' ? 0.3 : 0.55, envMapIntensity: 0.7 });
+      } else material = mat(FLOOR_COLORS[f.mat] || '#ddd6c9', 0.9);
+    }
     const m = new THREE.Mesh(new THREE.BoxGeometry(f.w, 0.08, f.d), material);
     m.position.set(f.x + f.w / 2, -0.04, f.z + f.d / 2);
     m.receiveShadow = true; unitGroup.add(m);
@@ -194,7 +266,7 @@ function buildUnit(key) {
   }
 
   const wallColor = '#f3ead9', extColor = '#e7dcc6';
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xaed4e6, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xcfe6f2, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0, envMapIntensity: 1.4, side: THREE.DoubleSide });
   for (const wl of u.walls) {
     const dx = wl.x2 - wl.x1, dz = wl.z2 - wl.z1;
     const len = Math.hypot(dx, dz); if (len < 0.01) continue;
@@ -236,18 +308,38 @@ function buildUnit(key) {
   const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(u.width, 0.08, u.depth),
     new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.95 }));
   ceilMesh.position.set(u.width / 2, ceil + 0.04, u.depth / 2);
+  ceilMesh.castShadow = true; ceilMesh.receiveShadow = true;
   ceilingGroup.add(ceilMesh);
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffdf9e, emissiveIntensity: 1.6 });
+  lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffdf9e, emissiveIntensity: 0.7 });
+  lampLights = [];
   for (const f of u.floors) {
     if (!f.label || f.mat === 'balcony') continue;
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), lampMat);
     lamp.position.set(f.x + f.w / 2, ceil - 0.03, f.z + f.d / 2);
     ceilingGroup.add(lamp);
+    const pl = new THREE.PointLight(0xffe2b0, TIME_PRESETS[timeMode].lamp, 8.5, 1.9);
+    pl.position.set(f.x + f.w / 2, ceil - 0.35, f.z + f.d / 2);
+    ceilingGroup.add(pl); lampLights.push(pl);
   }
   unitGroup.add(ceilingGroup);
 
+  const blobTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(30,22,14,0.42)'); gr.addColorStop(0.7, 'rgba(30,22,14,0.2)'); gr.addColorStop(1, 'rgba(30,22,14,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
   for (const f of u.furniture) {
     buildFurniture(unitGroup, f, { THREE, box, cyl, mat });
+    if (!['rug', 'door'].includes(f.type) && !f.baseY) {
+      const rot = Math.abs(Math.sin(f.rot || 0)) > 0.7;
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry((rot ? f.d : f.w) * 1.25 + 0.25, (rot ? f.w : f.d) * 1.25 + 0.25), blobMat);
+      blob.rotation.x = -Math.PI / 2; blob.position.set(f.x, 0.012, f.z);
+      blob.renderOrder = 1; unitGroup.add(blob);
+    }
     if (!['rug', 'plant', 'door'].includes(f.type) && (f.h || 0) > 0.35) {
       const rot = Math.abs(Math.sin(f.rot || 0)) > 0.7;
       colliders.push({ box: true, x: f.x, z: f.z, hw: (rot ? f.d : f.w) / 2, hd: (rot ? f.w : f.d) / 2 });
@@ -499,6 +591,11 @@ $('btnA1').onclick = () => switchUnit('A1');
 $('pickA3').onclick = () => switchUnit('A3');
 $('pickA1').onclick = () => switchUnit('A1');
 $('btnInfo').onclick = () => $('info').classList.toggle('show');
+$('btnTime').onclick = () => {
+  const order = ['day', 'golden', 'night'];
+  applyTime(order[(order.indexOf(timeMode) + 1) % 3]);
+  toast('時段：' + TIME_PRESETS[timeMode].label + '（看採光與燈光氛圍）');
+};
 $('btnView').onclick = () => {
   state.overview = !state.overview;
   $('btnView').textContent = state.overview ? '第一人稱' : '俯瞰';
