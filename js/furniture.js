@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
 // Special finishes are shared without modifying the app's cached materials.
 const finishes = new WeakMap();
 function finish(base, properties) {
@@ -10,19 +12,29 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
   const g = new THREE.Group();
   g.position.set(f.x ?? 0, f.baseY ?? 0, f.z ?? 0);
   g.rotation.y = (f.rot ?? 0); // rot: 0=正面朝南, +90°=朝東, -90°=朝西, 180°=朝北
-  // Local dimensions are fractions of the envelope. Deep cabinets face along X.
-  const side = false; // w=正面寬, d=深度, 朝向一律由 rot 決定
-  const W = side ? d : w, D = side ? w : d;
   g.scale.set(w, h, d);
-  const wood = '#755139', ivory = '#faf5ec', ink = '#212930', steel = '#adb6b9';
-  const chrome = { rough: .26, metal: .65 };
+  const wood = '#C4A57F', ivory = '#F4F1EC', ink = '#22211F', steel = '#2B2B2B';
+  const chrome = { rough: .45, metal: .6 };
   const pair = [-1, 1];
   const tint = (color, amount) => '#' + new THREE.Color(c)
     .lerp(new THREE.Color(color), amount).getHexString();
-  const shade = tint('#17130f', .38), pale = tint(ivory, .34);
-  const B = (a, b, e, x, y, z, color = c, opts) => side
-    ? box(g, e, b, a, z, y, -x, color, opts)
-    : box(g, a, b, e, x, y, z, color, opts);
+  const shade = tint('#000000', .12), pale = tint(ivory, .2);
+  const linen = { rough: .96, radius: .43 };
+  const olive = '#7E8C78', clay = '#A8673E', oat = '#CDBFAA';
+  // Keep layout coordinates normalized, but compute roundovers in metres.
+  function B(a, b, e, x, y, z, color = c, opts = {}) {
+    const min = Math.min(a*w, b*h, e*d);
+    if (min < .012 && !opts.radius)
+      return box(g, a, b, e, x, y, z, color, opts);
+    const geo = new RoundedBoxGeometry(a*w, b*h, e*d, 2, min*(opts.radius ?? .2));
+    const m = new THREE.Mesh(geo, opts.material ?? mat(color, opts.rough, opts.metal));
+    m.scale.set(1/w, 1/h, 1/d);
+    m.position.set(x, y, z);
+    m.castShadow = opts.cast !== false;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  }
   const C = (top, bottom, height, x, y, z, color) =>
     cyl(g, top, bottom, height, x, y, z, color, 24);
 
@@ -43,15 +55,27 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
     for (const i of pair) for (const j of pair)
       B(width, height, depth, i*.41, height/2, j*.41, wood);
   }
-  function cabinet(top, count, span = .96) {
-    B(span*.91, .08, .78, 0, .04, 0, shade);
-    B(span, top-.08, .86, 0, (top+.08)/2, -.03, shade);
+  function cabinet(top, count, span = .96, bottom = .08) {
+    count = Math.min(count, 10);
+    if (bottom <= .08) B(span*.91, bottom, .78, 0, bottom/2, 0, shade);
+    const height = top-bottom, mid = bottom+height/2;
+    B(span, height, .91, 0, mid, -.045, shade, { radius: .035 });
     const pitch = span/count;
     for (let i = 0; i < count; i++) {
       const x = (i-(count-1)/2)*pitch;
-      B(pitch*.975, top-.1, .055, x, (top+.08)/2, .4275);
-      B(.018, Math.min(.15, top*.26), .045, x+(i%2 ? -1 : 1)*pitch*.37,
-        top*.64, .4775, steel, chrome);
+      const glass = type === 'wardrobe' && i === count-1;
+      B(pitch*.97, height-.018, .07, x, mid, .445, glass ? wood : c);
+      if (glass) {
+        B(pitch*.86, height-.05, .012, x, mid, .486, '#766f60', { rough: .23, metal: .32 });
+        const reed = finish(mat('#d9d4bc', .17), { transparent: true, opacity: .42 });
+        for (let k = -8; k <= 8; k++)
+          B(pitch*.044, height-.055, .008, x+k*pitch*.05, mid, .496, c,
+            { material: reed, radius: .48, cast: false });
+      } else if (type === 'wardrobe') {
+        B(.012, height-.02, .016, x+pitch*.43, mid, .488, wood);
+      } else {
+        B(pitch*.94, .018, .015, x, top-.042, .4875, shade);
+      }
     }
   }
   function screen(x, y, z, width, height, frame) {
@@ -73,52 +97,73 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
 
   switch (type) {
     case 'bed': {
-      feet(.14, .065, .065);
-      B(1, .26, 1, 0, .27, 0, wood);
-      B(1, .6, .055, 0, .7, -.4725, wood);
-      for (const i of pair) B(.47, .49, .035, i*.24, .72, -.4275, shade);
-      B(.97, .29, .92, 0, .545, .035, ivory);
-      B(.99, .105, .63, 0, .7425, .18);
-      B(.99, .045, .105, 0, .8175, -.08, pale);
-      B(.99, .012, .012, 0, .846, -.039, shade);
-      const n = w/d < .6 ? 1 : 2;
+      feet(.12, .065, .065);
+      B(.95, .25, .96, 0, .245, 0, shade, linen);
+      B(1, .76, .09, 0, .62, -.455, shade, linen);
+      for (const i of pair) {
+        B(.45, .61, .06, i*.228, .685, -.39, c, linen);
+        B(.065, .64, .24, i*.4675, .66, -.37, c, linen);
+      }
+      B(.9, .27, .83, 0, .505, .055, ivory, linen);
+      B(.98, .145, .61, 0, .69, .185, c, linen);
+      for (const i of pair)
+        B(.069, .34, .58, i*.4655, .545, .195, c, linen);
+      B(.96, .25, .06, 0, .58, .47, c, linen);
+      B(.985, .087, .126, 0, .78, -.065, pale, linen);
+      B(.99, .038, .15, 0, .776, .335, olive, linen);
+      for (const i of pair)
+        B(.06, .37, .15, i*.47, .59, .335, olive, linen);
+      const n = w < 1.35 ? 1 : 2;
       for (let i = 0; i < n; i++)
-        oval((i-(n-1)/2)*.46, .765, -.285, .42/n, .11, .12, ivory);
+        B(.8/n, .19, .21, (i-(n-1)/2)*.42, .73, -.245, ivory, linen).rotation.x = .15;
       break;
     }
     case 'sofa': {
-      feet(.13, .05, .085);
-      B(1, .23, 1, 0, .245, 0, shade);
-      B(1, .58, .15, 0, .65, -.425);
-      for (const i of pair) {
-        B(.1, .39, .85, i*.45, .555, .075);
-        oval(i*.315, .735, .015, .081, .21, .095, i > 0 ? ivory : '#c58055');
-      }
+      feet(.1, .044, .068);
+      B(.98, .24, .97, 0, .22, 0, shade, linen);
+      B(1, .56, .16, 0, .59, -.42, c, linen);
       const n = w/d > 2.3 ? 3 : 2;
       for (let i = 0; i < n; i++) {
-        const x = (i-(n-1)/2)*.8/n;
-        B(.78/n, .2, .68, x, .46, .15);
-        B(.78/n, .012, .01, x, .525, .495, pale);
-        B(.78/n, .64, .2, x, .68, -.25, pale);
+        const x = (i-(n-1)/2)*.76/n;
+        B(.752/n, .22, .72, x, .443, .14, c, linen);
+        B(.752/n, .58, .225, x, .71, -.252, tint(ivory,.13), linen);
       }
+      for (const i of pair) {
+        B(.12, .52, .9, i*.44, .45, .05, c, linen);
+        B(.192, .412, .177, i*.266, .752, -.008, i > 0 ? olive : clay, linen)
+          .rotation.set(-.19, -.12*i, -.13*i);
+      }
+      B(.225, .245, .164, -.147, .662, .108, oat, linen);
       break;
     }
-    case 'chair':
-      feet(.46, .085, .085);
-      B(1, .065, 1, 0, .4925, 0, wood);
-      B(.96, .055, .83, 0, .5525, .065);
-      for (const i of pair) B(.07, .42, .07, i*.41, .735, -.39, wood);
-      for (let i = -2; i <= 2; i++)
-        B(.198, .27, .075, i*.19, .865, -.46+.018*i*i, c, { rotY: -.18*i });
+    case 'chair': {
+      for (const i of pair) for (const j of pair)
+        C(.047, .032, .46, i*.39, .23, j*.35, wood);
+      B(1, .056, .956, 0, .488, .022, wood, { radius: .45 });
+      B(.96, .079, .83, 0, .551, .072, c, linen);
+      for (const i of pair) C(.037, .046, .39, i*.39, .7, -.35, wood);
+      // Bend a subdivided rail into one continuous upholstered crescent.
+      const rail = new THREE.BoxGeometry(.98, .272, .103, 24, 1, 1);
+      const pos = rail.attributes.position;
+      for (let i = 0; i < pos.count; i++)
+        pos.setZ(i, pos.getZ(i)+.66*pos.getX(i)**2);
+      rail.computeVertexNormals();
+      shape(rail, c, 0, .864, -.4485, 1, 1, 1).material = mat(c,.96);
       break;
-    case 'table':
-      feet(.92, .05, .08);
+    }
+    case 'table': {
+      const low = h < .55;
+      const radius = Math.min(w,d)*(low ? .115 : .057)/w;
       for (const i of pair) {
-        B(.78, .095, .045, 0, .8725, i*.41, shade);
-        B(.035, .095, .75, i*.41, .8725, 0, shade);
+        for (const j of pair)
+          C(radius, radius*.72, .91, i*.37, .455, j*.34, wood).scale.z = w/d;
+        B(.74, .084, .052, 0, .868, i*.34, shade);
+        B(.035, .084, .68, i*.37, .868, 0, shade);
       }
-      B(1, .08, 1, 0, .96, 0);
+      B(.963, .034, .94, 0, .915, 0, shade);
+      B(1, .076, 1, 0, .962, 0, c, { radius: .44, rough: .66 });
       break;
+    }
     case 'desk':
       B(1, .06, 1, 0, .66, 0);
       B(.28, .63, .86, -.33, .315, -.025, shade);
@@ -128,8 +173,9 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
         B(.11, .018, .035, -.33, y+.045, .4675, steel, chrome);
       }
       if ((f.label || '').includes('梳妝')) {
-        B(.5, .34, .03, .06, .86, -.42, shade);
-        B(.45, .3, .012, .06, .86, -.4, '#c4dbe4', { rough: .1, metal: .45 });
+        B(.052, .08, .025, .06, .73, -.42, wood);
+        B(.5, .28, .03, .06, .86, -.42, shade);
+        B(.45, .25, .012, .06, .86, -.4, '#c4dbe4', { rough: .1, metal: .45 });
         B(.16, .03, .1, .3, .705, .1, '#c97e4a');
       } else {
         B(.17, .015, .16, .06, .6975, -.24, ink);
@@ -140,13 +186,13 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
       }
       break;
     case 'wardrobe':
-      cabinet(1, W/D > 2.5 ? 4 : 2, 1);
+      cabinet(1, Math.max(2, Math.round(w/.55)), 1, .045);
       break;
     case 'shelf': {
       cabinet(.27, 2);
       B(1, .73, .05, 0, .635, -.475, shade);
       for (const i of pair) B(.035, .73, .95, i*.4825, .635, .025);
-      const books = ['#495d65', '#bc744f', ivory, '#71846d', '#c59961'];
+      const books = ['#E9E4DA', '#B8AFA2', '#6B4F3A', '#7E8C78', '#22211F', '#A8673E'];
       for (let row = 0; row < 4; row++) {
         const y = .27+row*.235;
         B(.93, .025, .95, 0, y+.0125, .025);
@@ -161,26 +207,29 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
     }
     case 'counter':
     case 'island':
-      cabinet(.93, W/D > 2.5 ? 4 : 2, type === 'island' ? .86 : .96);
-      B(1, .07, 1, 0, .965, 0, ivory, { rough: .35 });
+      cabinet(.94, Math.max(2, Math.round(w/.5)), type === 'island' ? .84 : .9);
+      for (const i of pair)
+        B(.038, .947, 1, i*.481, .4735, 0, ivory, { rough: .35, radius: .09 });
+      B(1, .055, 1, 0, .9725, 0, ivory, { rough: .35, radius: .09 });
       break;
     case 'fridge':
-      B(1, 1, .86, 0, .5, -.07, ink);
+      B(1, 1, .86, 0, .5, -.07, shade, { radius: .045 });
       for (const [y, height, handle] of [[.322, .636, .51], [.827, .338, .76]]) {
-        B(1, height, .08, 0, y, .4, c, { rough: .35, metal: .32 });
+        B(1, height, .08, 0, y, .4, c, { rough: .35, metal: .32, radius: .31 });
         B(.033, .19, .06, -.395, handle, .47, steel, chrome);
       }
       break;
     case 'tv':
-      B(.94, .28, .96, 0, .14, 0, wood);
-      for (const i of pair) {
-        B(.45, .21, .02, i*.232, .14, .49, '#a88a68');
-        B(.035, .08, .28, i*.32, .32, -.12, ink);
-      }
-      { const sh = Math.min(.68, (w * 9 / 16) / h); screen(0, .3 + sh / 2, -.12, 1, sh, c); }
+      B(1, 1, .045, 0, .5, -.4775, wood);
+      for (let i = -15; i <= 15; i++)
+        box(g, .021, 1, .065, i*.032, .5, -.4225, '#af906f');
+      B(1, .203, .873, 0, .1815, .0465, wood);
+      for (const i of [-1,0,1])
+        B(.321, .168, .017, i*.328, .18, .4915, '#ba9978');
+      { const sh = Math.min(.63, w*.88*9/16/h); screen(0, .633, -.354, .88, sh, c); }
       break;
     case 'bath':
-      B(1, .68, 1, 0, .34, 0);
+      B(1, .68, 1, 0, .34, 0, c, { radius: .1, rough: .29 });
       for (const i of pair) {
         B(.09, .12, 1, i*.455, .74, 0);
         B(.82, .12, .09, 0, .74, i*.455);
@@ -198,18 +247,21 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
       shape(new THREE.TorusGeometry(.84, .16, 10, 32), ivory,
         0, .578, .12, .49, .37, .23).rotation.x = -Math.PI/2;
       break;
-    case 'sink':
-      cabinet(.53, 2);
-      B(1, .055, 1, 0, .5575, 0, ivory);
-      C(.39, .31, .075, 0, .6225, .075, ivory).scale.z = .83;
-      C(.342, .342, .006, 0, .663, .075, '#d2e2e6').scale.z = .83;
-      C(.032, .032, .006, 0, .669, .075, steel);
-      tap(.585, .21);
-      if ((f.label || '').includes('衛')) {
-        B(.86, .36, .04, 0, .82, -.48, shade);
-        B(.81, .325, .012, 0, .82, -.454, '#c4dbe4', { rough: .1, metal: .45 });
+    case 'sink': {
+      const vanity = (f.label || '').includes('衛');
+      const top = vanity ? .54 : .746;
+      cabinet(top, 2, .96, vanity ? .18 : .08);
+      B(1, .044, 1, 0, top+.022, 0, ivory, { rough: .32 });
+      C(.39, .31, .08, 0, top+.084, .075, ivory).scale.z = .83;
+      C(.342, .342, .006, 0, top+.127, .075, '#d2ded9').scale.z = .83;
+      C(.032, .032, .006, 0, top+.133, .075, steel);
+      tap(top+.044, .21);
+      if (vanity) {
+        B(.86, .34, .04, 0, .83, -.48, wood);
+        B(.81, .31, .012, 0, .83, -.454, '#c4d2d1', { rough: .1, metal: .45 });
       }
       break;
+    }
     case 'shower': {
       B(1, .035, 1, 0, .0175, 0, ivory);
       const glass = finish(mat(c, .11), { transparent: true, opacity: .29, depthWrite: false });
@@ -226,7 +278,7 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
       break;
     }
     case 'washer': {
-      B(1, 1, .9, 0, .5, -.05, c, { rough: .4 });
+      B(1, 1, .9, 0, .5, -.05, c, { rough: .4, radius: .055 });
       const r = Math.min(.35, .33*h/w);
       dial(0, .435, r, .425, .05, steel);
       dial(0, .435, r*.87, .46, .02, ink);
@@ -237,7 +289,7 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
       break;
     }
     case 'stove': {
-      B(1, .91, .89, 0, .455, -.055);
+      B(1, .91, .89, 0, .455, -.055, c, { radius: .045 });
       B(1, .05, 1, 0, .935, 0, ink);
       const r = Math.min(w, d)*.16;
       for (const i of pair) for (const j of pair) {
@@ -252,7 +304,7 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
       break;
     }
     case 'plant': {
-      const small = h <= .65;
+      const small = h <= .65 || f.baseY > 0;
       const green = tint('#183e22', .65);
       const pot = small ? '#dfc7ab' : '#ae6749';
       C(small ? .21 : .36, small ? .14 : .27, .23, 0, .115, 0, pot);
@@ -271,11 +323,29 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
         const branch = C(radius, radius*1.2, end.length(), x/2, (y+start)/2, z/2, green);
         branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.normalize());
       }
+      // Taper both ends and curl the blade along a raised midrib.
+      let peak = 0;
+      const blade = new THREE.SphereGeometry(1, 16, 12);
+      const pos = blade.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const t = (pos.getY(i)+1)/2;
+        const breadth = Math.sin(Math.PI*t);
+        const lateral = pos.getX(i)*breadth;
+        const lift = .33*t+.2*breadth-.095*Math.abs(lateral)+.022*pos.getZ(i);
+        peak = Math.max(peak, lift);
+        pos.setXYZ(i, lateral, t, lift);
+      }
+      blade.computeVertexNormals();
+      function leaf(y, angle, reach, rise, width, color) {
+        const m = shape(blade, color, 0, y, 0, width, reach, rise/peak);
+        // Local Y points outward, local Z points up after the quarter turn.
+        m.rotation.order = 'YXZ';
+        m.rotation.y = angle;
+        m.rotation.x = -Math.PI/2;
+      }
       if (small) {
-        for (const i of pair) {
-          oval(i*.185, .535, 0, .226, .062, .092, green).rotation.z = i*.51;
-          oval(0, .59, i*.15, .085, .055, .2, c).rotation.x = -i*.55;
-        }
+        for (let i = 0; i < 7; i++)
+          leaf(.43+i*.019, i*2.4, .29+.048*(i%3), .139, .086, i%2 ? green : c);
         for (const [x, y, z, color] of [[0, .94, -.08, ivory], [-.23, .78, .08, '#e3a387'],
           [.22, .825, .105, '#f1c7ae']]) {
           stem(x, y, z);
@@ -286,17 +356,13 @@ export function buildFurniture(parent, f, { THREE, box, cyl, mat }) {
           oval(x, y+.025, z, .051, .035, .051, '#d69a39');
         }
       } else {
-        for (const [x, y, z, a, b, e, color] of [
-          [-.21, .5, .1, .27, .138, .29, green],
-          [.16, .59, -.18, .32, .17, .29, shade],
-          [.19, .68, .19, .24, .145, .28, c],
-          [-.15, .75, -.11, .31, .155, .34, green],
-          [.055, .861, .035, .22, .139, .24, c]
-        ]) {
-          stem(x, y, z);
-          oval(x, y, z, a, b, e, color);
-          oval(x-a*.31, y+b*.45, z+e*.42, a*.59, b*.42, e*.57, pale);
+        stem(0, .915, 0);
+        for (let i = 0; i < 19; i++) {
+          const tier = Math.floor(i/5);
+          leaf(.36+i*.029, i*2.4, .46-tier*.072, .19-tier*.029,
+            .124-tier*.014, [green, shade, c, tint(olive,.52)][i%4]);
         }
+        leaf(.915, .85, .18, .085, .068, c);
       }
       break;
     }

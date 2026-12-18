@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFurniture } from './furniture.js?v=5';
+import { buildFurniture } from './furniture.js?v=6';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { makeTextures } from './textures.js?v=5';
+import { makeTextures } from './textures.js?v=6';
 
 // 縵庭吾境 3D 多人參觀
 // 建模：data/layout.json 參數化資料（與 blender/build_blender.py 共用同一份）→ Three.js 程序化建模
@@ -33,9 +33,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.75 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // radius 才生效
 renderer.shadowMap.autoUpdate = false; // 場景靜態，陰影只在切戶/切時段時重繪
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping; // 顏色忠實，不偏黃
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('scene').appendChild(renderer.domElement);
@@ -86,12 +86,9 @@ scene.add(fill);
 // 室內崁燈（buildUnit 依房間建立，時段切換調強度）
 let lampLights = [], lampMat = null;
 const TIME_PRESETS = {
-  day:    { label: '☀️ 白天', next: '🌇 黃昏', sunPos: [19, 10, 23], sun: 4.6, sunColor: 0xffe2b0, hemi: 0.3, env: 0.24, lamp: 1.4, emissive: 0.3, exposure: 1.04,
-            skyTop: 0x7fb2d9, skyHor: 0xe8eef0, fog: 0xd8e4ea },
-  golden: { label: '🌇 黃昏', next: '🌙 夜晚', sunPos: [-24, 6.5, 12], sun: 3.8, sunColor: 0xff9a42, hemi: 0.16, env: 0.14, lamp: 5, emissive: 2.2, exposure: 1.05,
-            skyTop: 0x5d7fb8, skyHor: 0xffc98a, fog: 0xe8c9a8 },
-  night:  { label: '🌙 夜晚', next: '☀️ 白天', sunPos: [14, 22, -10], sun: 0.18, sunColor: 0x9db8dd, hemi: 0.05, env: 0.05, lamp: 11, emissive: 3.2, exposure: 1.08,
-            skyTop: 0x0d1830, skyHor: 0x2c3d5c, fog: 0x1c2a44 },
+  day:    { label: '白天', next: '黃昏', sunPos: [19, 10, 23], sun: 3.0, sunColor: 0xFFF1DE, hemiSky: 0xE4EDF5, hemiGround: 0xB9A78E, hemi: 1.1, env: 0.45, lamp: 0, lampColor: 0xFFD9AC, emissive: 0.12, exposure: 1.25, shadowRadius: 4, skyTop: 0x8DB8DC, skyHor: 0xEEF2F3, fog: 0xDCE5EA },
+  golden: { label: '黃昏', next: '夜晚', sunPos: [-24, 5, 12], sun: 2.6, sunColor: 0xFFB26E, hemiSky: 0xF2C8A2, hemiGround: 0x7B6352, hemi: 0.55, env: 0.25, lamp: 3.5, lampColor: 0xFFD9AC, emissive: 1.3, exposure: 1.2, shadowRadius: 2.5, skyTop: 0x6A82B6, skyHor: 0xFFC28A, fog: 0xE8C8A6 },
+  night:  { label: '夜晚', next: '白天', sunPos: [14, 22, -10], sun: 0.1, sunColor: 0x9DB4DA, hemiSky: 0xFFD9B3, hemiGround: 0x4F3F31, hemi: 0.22, env: 0.07, lamp: 8, lampColor: 0xFFD3A0, emissive: 2.2, exposure: 1.3, shadowRadius: 6, skyTop: 0x0E1A30, skyHor: 0x2A3B58, fog: 0x1A2740 },
 };
 let timeMode = 'day';
 function applyTime(mode) {
@@ -99,7 +96,8 @@ function applyTime(mode) {
   const p = TIME_PRESETS[mode];
   sun.position.set(...p.sunPos);
   sun.intensity = p.sun; sun.color.set(p.sunColor);
-  hemi.intensity = p.hemi;
+  hemi.intensity = p.hemi; hemi.color.set(p.hemiSky); hemi.groundColor.set(p.hemiGround);
+  sun.shadow.radius = p.shadowRadius; fill.intensity = 0;
   scene.environmentIntensity = p.env;
   renderer.toneMappingExposure = p.exposure;
   skyUniforms.top.value.set(p.skyTop);
@@ -107,7 +105,7 @@ function applyTime(mode) {
   skyUniforms.sunColor.value.set(p.sunColor);
   skyUniforms.sunDir.value.copy(sun.position).normalize();
   scene.fog.color.set(p.fog);
-  for (const l of lampLights) l.intensity = p.lamp;
+  for (const l of lampLights) { l.intensity = p.lamp; l.color.set(p.lampColor); }
   renderer.shadowMap.needsUpdate = true;
   if (lampMat) lampMat.emissiveIntensity = p.emissive;
   const b = document.getElementById('btnTime');
@@ -217,7 +215,7 @@ function buildEnvironment(cx, cz) {
 
 // ---------- 戶型建模 ----------
 let unitGroup = null, wallsGroup = null, ceilingGroup = null, colliders = [], currentUnit = null, roomLabels = [];
-const FLOOR_COLORS = { wood: '#c69a68', tile: '#ddd6c9', bath: '#8d979c', balcony: '#b7b0a4', rug: '#e0d2ba' };
+const FLOOR_COLORS = { wood: '#D2B48F', tile: '#DEDAD3', bath: '#9A958D', balcony: '#BDB8AF', rug: '#E2DBCF' };
 
 function woodTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -268,7 +266,7 @@ function buildUnit(key) {
     }
   }
 
-  const wallColor = '#f3ead9', extColor = '#e7dcc6';
+  const wallColor = '#F2EFE9', extColor = '#F2EFE9';
   const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xcfe6f2, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0, envMapIntensity: 1.4, side: THREE.DoubleSide });
   for (const wl of u.walls) {
     const dx = wl.x2 - wl.x1, dz = wl.z2 - wl.z1;
@@ -283,33 +281,52 @@ function buildUnit(key) {
       box(seg, len, 0.9, t, 0, 0.45, 0, extColor);
       box(seg, len, h - 2.35, t, 0, (h + 2.35) / 2, 0, extColor);
       box(seg, len, 1.45, 0.04, 0, 1.625, 0, '#aed4e6', { material: glassMat, cast: false });
-      const n = Math.max(1, Math.round(len / 1.1));
-      for (let i = 0; i <= n; i++) box(seg, 0.07, 1.45, 0.09, -len / 2 + (len / n) * i, 1.625, 0, '#5a4a38');
-      box(seg, len, 0.07, 0.09, 0, 2.35, 0, '#5a4a38');
-      box(seg, len, 0.07, 0.09, 0, 0.9, 0, '#5a4a38');
+      const n = Math.max(1, Math.round(len / 1.8));
+      for (let i = 0; i <= n; i++) box(seg, 0.045, 1.45, 0.07, -len / 2 + (len / n) * i, 1.625, 0, '#3A3C3E');
+      box(seg, len, 0.07, 0.09, 0, 2.35, 0, '#3A3C3E');
+      box(seg, len, 0.07, 0.09, 0, 0.9, 0, '#3A3C3E');
     } else if (kind === 'glass') {
       box(seg, len, h - 0.15, 0.04, 0, (h - 0.15) / 2, 0, '#aed4e6', { material: glassMat, cast: false });
       box(seg, len, 0.15, t, 0, h - 0.075, 0, extColor);
-      const n = Math.max(1, Math.round(len / 1.2));
-      for (let i = 0; i <= n; i++) box(seg, 0.07, h - 0.15, 0.09, -len / 2 + (len / n) * i, (h - 0.15) / 2, 0, '#5a4a38');
+      const n = Math.max(1, Math.round(len / 2.0));
+      for (let i = 0; i <= n; i++) box(seg, 0.045, h - 0.15, 0.07, -len / 2 + (len / n) * i, (h - 0.15) / 2, 0, '#3A3C3E');
     } else if (kind === 'low') {
       box(seg, len, h, t, 0, h / 2, 0, extColor);
-      box(seg, len, 0.06, t + 0.08, 0, h + 0.03, 0, '#8a6f52');
+      box(seg, len, 0.04, t + 0.04, 0, h + 0.02, 0, '#3A3C3E');
     } else {
       box(seg, len, h, t, 0, (wl.y0 || 0) + h / 2, 0, t > 0.14 ? extColor : wallColor);
-      if (!wl.y0) box(seg, len, 0.12, t + 0.03, 0, 0.06, 0, '#a98a68', { cast: false }); // 踢腳板
+      if (!wl.y0) box(seg, len, 0.06, t + 0.015, 0, 0.03, 0, '#E6E1D8', { cast: false }); // 踢腳板
+    }
+    if ((kind === 'window' || kind === 'glass') && len > 0.9) {
+      // 紗簾：波浪褶皺平面，貼在室內側
+      const cg = new THREE.PlaneGeometry(len * 0.98, h - 0.12, 64, 1);
+      const pos = cg.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.035 * Math.sin(pos.getX(i) * Math.PI * 2 / 0.12));
+      cg.computeVertexNormals();
+      const curtain = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({
+        color: 0xF7F4EE, transparent: true, opacity: 0.42, roughness: 1,
+        side: THREE.DoubleSide, depthWrite: false }));
+      const nx = Math.sin(ang), nz = -Math.cos(ang);
+      const toCenter = (u.width / 2 - seg.position.x) * nx + (u.depth / 2 - seg.position.z) * nz;
+      curtain.position.set(0, h / 2, (toCenter >= 0 ? 1 : -1) * (t / 2 + 0.09));
+      curtain.renderOrder = 2;
+      seg.add(curtain);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 10), mat('#2B2B2B', 0.45, 0.6));
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(0, h - 0.06, curtain.position.z);
+      seg.add(rod);
     }
     wallsGroup.add(seg);
     colliders.push({ x1: wl.x1, z1: wl.z1, x2: wl.x2, z2: wl.z2, r: t / 2 });
   }
   // 天花梁（不封頂，保留採光與俯瞰）
-  const beam = (x, z, w, d) => box(wallsGroup, w, 0.28, d, x, ceil - 0.14, z, '#e9dfca');
+  const beam = (x, z, w, d) => box(wallsGroup, w, 0.28, d, x, ceil - 0.14, z, '#F5F3EF');
   beam(u.width / 2, 0.1, u.width, 0.2); beam(u.width / 2, u.depth - 0.1, u.width, 0.2);
   beam(0.1, u.depth / 2, 0.2, u.depth); beam(u.width - 0.1, u.depth / 2, 0.2, u.depth);
   unitGroup.add(wallsGroup);
   // 天花板：不投陰影（保留採光），俯瞰模式隱藏
   const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(u.width, 0.08, u.depth),
-    new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.95 }));
+    new THREE.MeshStandardMaterial({ color: 0xF6F4F0, roughness: 0.95 }));
   ceilMesh.position.set(u.width / 2, ceil + 0.04, u.depth / 2);
   ceilMesh.castShadow = true; ceilMesh.receiveShadow = true;
   ceilingGroup.add(ceilMesh);
@@ -320,8 +337,8 @@ function buildUnit(key) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), lampMat);
     lamp.position.set(f.x + f.w / 2, ceil - 0.03, f.z + f.d / 2);
     ceilingGroup.add(lamp);
-    const pl = new THREE.PointLight(0xffe2b0, TIME_PRESETS[timeMode].lamp, 5.6, 2.15);
-    pl.position.set(f.x + f.w / 2, ceil - 0.55, f.z + f.d / 2);
+    const pl = new THREE.PointLight(TIME_PRESETS[timeMode].lampColor, TIME_PRESETS[timeMode].lamp, 6.5, 2);
+    pl.position.set(f.x + f.w / 2, ceil - 0.35, f.z + f.d / 2);
     ceilingGroup.add(pl); lampLights.push(pl);
   }
   unitGroup.add(ceilingGroup);
@@ -330,7 +347,7 @@ function buildUnit(key) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
     const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
-    gr.addColorStop(0, 'rgba(30,22,14,0.42)'); gr.addColorStop(0.7, 'rgba(30,22,14,0.2)'); gr.addColorStop(1, 'rgba(30,22,14,0)');
+    gr.addColorStop(0, 'rgba(30,22,14,0.18)'); gr.addColorStop(0.7, 'rgba(30,22,14,0.08)'); gr.addColorStop(1, 'rgba(30,22,14,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(c);
   })();
@@ -339,7 +356,7 @@ function buildUnit(key) {
     buildFurniture(unitGroup, f, { THREE, box, cyl, mat });
     if (!['rug', 'door'].includes(f.type) && !f.baseY) {
       const rot = Math.abs(Math.sin(f.rot || 0)) > 0.7;
-      const blob = new THREE.Mesh(new THREE.PlaneGeometry((rot ? f.d : f.w) * 1.25 + 0.25, (rot ? f.w : f.d) * 1.25 + 0.25), blobMat);
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry((rot ? f.d : f.w) * 1.05 + 0.08, (rot ? f.w : f.d) * 1.05 + 0.08), blobMat);
       blob.rotation.x = -Math.PI / 2; blob.position.set(f.x, 0.012, f.z);
       blob.renderOrder = 1; unitGroup.add(blob);
     }
