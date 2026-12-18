@@ -46,7 +46,7 @@ def material(color):
     return mat
 
 
-def frame(collection, label, x, z, angle=0):
+def frame(collection, label, x, z, angle=0, base_y=0):
     """Local X east, Y north. The vertical coordinate is the part's bottom."""
     c, s = cos(angle), sin(angle)
 
@@ -64,6 +64,7 @@ def frame(collection, label, x, z, angle=0):
         obj.name = label
         obj.location = (x + c*u - s*v, -z + s*u + c*v, bottom + h/2)
         wheel = shape == "wheel"
+        obj.location.z += base_y
         obj.rotation_euler = (pi/2 if wheel else 0, 0, angle + turn)
         obj.scale = (w, h, d) if wheel else (w, d, h)
         obj.data.materials.append(material(color))
@@ -101,7 +102,7 @@ def furniture(collection, row):
     w, d, h = (row[k] for k in ("w", "d", "h"))
     color = row.get("color") or (WHITE if kind in {
         "fridge", "washer", "sink", "bath", "toilet"} else LINEN)
-    add = frame(collection, row.get("label") or kind, row["x"], row["z"], row.get("rot", 0))
+    add = frame(collection, row.get("label") or kind, row["x"], row["z"], row.get("rot", 0), row.get("baseY", 0))
 
     # Fractions of the furniture envelope. Front faces local south.
     def p(width, depth, height, paint=color, x=0, y=0, base=0, shape="box"):

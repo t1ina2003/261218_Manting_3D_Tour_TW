@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildFurniture } from './furniture.js?v=4';
 
 // 縵庭吾境 3D 多人參觀
 // 建模：data/layout.json 參數化資料（與 blender/build_blender.py 共用同一份）→ Three.js 程序化建模
@@ -122,9 +123,9 @@ function buildEnvironment(cx, cz) {
     box(g, 2.2, 0.02, 0.22, cx + i * 6, 0.0, cz - 19, '#f5eeda', { cast: false });
     box(g, 0.22, 0.02, 2.2, cx + 20, 0.0, cz + i * 6, '#f5eeda', { cast: false });
   }
-  const s1 = textSprite('香社一路', { scale: 2.2 }); s1.position.set(cx - 6, 1.2, cz - 19); g.add(s1);
-  const s2 = textSprite('永翠路', { scale: 2.2 }); s2.position.set(cx + 20, 1.2, cz + 6); g.add(s2);
-  const north = textSprite('北 ↑', { scale: 1.6, bg: 'rgba(168,91,42,0.92)', fg: '#fff' });
+  const s1 = textSprite('香社一路', { scale: 2.2, depthTest: true }); s1.position.set(cx - 6, 1.2, cz - 19); g.add(s1);
+  const s2 = textSprite('永翠路', { scale: 2.2, depthTest: true }); s2.position.set(cx + 20, 1.2, cz + 6); g.add(s2);
+  const north = textSprite('北 ↑', { scale: 1.6, depthTest: true, bg: 'rgba(168,91,42,0.92)', fg: '#fff' });
   north.position.set(cx + 13, 2.2, cz - 13); g.add(north);
   // 公園綠地（西北）與行道樹
   box(g, 26, 0.1, 18, cx - 26, -0.02, cz - 8, '#8fb573', { cast: false });
@@ -141,150 +142,13 @@ function buildEnvironment(cx, cz) {
     const b = box(g, w, h, d, cx + dx, h / 2 - 0.05, cz + dz, '#cfd6da', { rough: 1 });
     b.material = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 1, transparent: true, opacity: 0.75 });
   }
+  g.position.y = -9.6; // 戶型在高樓層（9F起），街道與行道樹在視線下方
   scene.add(g);
   return g;
 }
 
-// ---------- 家具建模（依 type 組合簡化但可辨識的形體）----------
-function buildFurniture(parent, f) {
-  const g = new THREE.Group();
-  g.position.set(f.x, 0, f.z); g.rotation.y = -(f.rot || 0);
-  const w = f.w || 1, d = f.d || 1, h = f.h || 0.6, c = f.color || '#cbb79a';
-  const dark = '#6b4f35', white = '#f7f2e9', grey = '#9aa0a3';
-  switch (f.type) {
-    case 'bed': {
-      box(g, w, 0.32, d, 0, 0.22, 0, dark);
-      box(g, w * 0.96, 0.22, d * 0.94, 0, 0.48, 0, white);
-      box(g, w * 0.96, 0.1, d * 0.55, 0, 0.56, d * 0.18, c);
-      box(g, w, 0.95, 0.1, 0, 0.55, -d / 2 + 0.05, dark);
-      box(g, w * 0.38, 0.13, 0.42, -w * 0.24, 0.63, -d / 2 + 0.42, '#ffffff');
-      if (w > 1.2) box(g, w * 0.38, 0.13, 0.42, w * 0.24, 0.63, -d / 2 + 0.42, '#ffffff');
-      break;
-    }
-    case 'sofa': {
-      box(g, w, 0.42, d, 0, 0.3, 0, c);
-      box(g, w, 0.55, 0.22, 0, 0.68, -d / 2 + 0.11, c);
-      box(g, 0.22, 0.34, d, -w / 2 + 0.11, 0.62, 0, c);
-      box(g, 0.22, 0.34, d, w / 2 - 0.11, 0.62, 0, c);
-      box(g, w * 0.4, 0.14, d * 0.62, -w * 0.22, 0.56, 0.08, '#e8dcc8');
-      box(g, w * 0.4, 0.14, d * 0.62, w * 0.22, 0.56, 0.08, '#e8dcc8');
-      box(g, 0.36, 0.36, 0.14, -w * 0.32, 0.72, -d / 2 + 0.3, '#c97e4a');
-      break;
-    }
-    case 'table': case 'island': {
-      box(g, w, 0.07, d, 0, h - 0.035, 0, f.type === 'island' ? white : c);
-      if (f.type === 'island') box(g, w * 0.92, h - 0.1, d * 0.86, 0, (h - 0.1) / 2, 0, '#8a6f52');
-      else for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
-        box(g, 0.07, h - 0.07, 0.07, sx * (w / 2 - 0.08), (h - 0.07) / 2, sz * (d / 2 - 0.08), dark);
-      break;
-    }
-    case 'chair': {
-      box(g, w, 0.06, d, 0, 0.45, 0, c);
-      box(g, w, 0.5, 0.06, 0, 0.72, -d / 2 + 0.03, c);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
-        box(g, 0.045, 0.45, 0.045, sx * (w / 2 - 0.05), 0.225, sz * (d / 2 - 0.05), dark);
-      break;
-    }
-    case 'desk': {
-      box(g, w, 0.06, d, 0, h - 0.03, 0, c);
-      box(g, 0.5, h - 0.06, d * 0.9, -w / 2 + 0.28, (h - 0.06) / 2, 0, '#a98a68');
-      box(g, 0.06, h - 0.06, d * 0.9, w / 2 - 0.05, (h - 0.06) / 2, 0, dark);
-      box(g, 0.55, 0.36, 0.04, 0, h + 0.28, -d / 2 + 0.12, '#2e3438', { rough: 0.4 });
-      box(g, 0.44, 0.03, 0.16, 0, h + 0.02, 0.05, '#e6e0d4');
-      break;
-    }
-    case 'wardrobe': case 'shelf': {
-      box(g, w, h, d, 0, h / 2, 0, c);
-      const n = Math.max(2, Math.round(w / 0.55));
-      for (let i = 1; i < n; i++) box(g, 0.03, h * 0.92, 0.02, -w / 2 + (w / n) * i, h / 2, d / 2 + 0.005, dark, { cast: false });
-      if (f.type === 'shelf') for (let i = 1; i < 4; i++) box(g, w * 0.94, 0.03, 0.02, 0, (h / 4) * i, d / 2 + 0.005, dark, { cast: false });
-      break;
-    }
-    case 'counter': {
-      box(g, w, h - 0.05, d, 0, (h - 0.05) / 2, 0, c);
-      box(g, w + 0.04, 0.05, d + 0.04, 0, h - 0.025, 0, white);
-      break;
-    }
-    case 'fridge': {
-      box(g, w, h, d, 0, h / 2, 0, c, { rough: 0.35, metal: 0.35 });
-      box(g, w * 0.92, 0.03, 0.02, 0, h * 0.66, d / 2 + 0.01, grey, { cast: false });
-      box(g, 0.04, 0.5, 0.04, w / 2 - 0.1, h * 0.5, d / 2 + 0.03, grey);
-      break;
-    }
-    case 'tv': {
-      box(g, w * 1.15, 0.42, 0.42, 0, 0.21, 0, dark);
-      box(g, w, h, 0.05, 0, 0.48 + h / 2, -0.05, '#16191c', { rough: 0.25 });
-      box(g, w * 0.94, h * 0.9, 0.02, 0, 0.48 + h / 2, -0.015, '#39586e', { rough: 0.2, cast: false });
-      break;
-    }
-    case 'bath': {
-      box(g, w, h, d, 0, h / 2, 0, white, { rough: 0.3 });
-      box(g, w * 0.82, 0.06, d * 0.8, 0, h - 0.02, 0, '#bcd8e2', { rough: 0.15, cast: false });
-      break;
-    }
-    case 'toilet': {
-      box(g, w, 0.62, 0.2, 0, 0.55, -d / 2 + 0.1, white, { rough: 0.3 });
-      cyl(g, w * 0.42, w * 0.3, 0.4, 0, 0.2, 0.05, white);
-      cyl(g, w * 0.46, w * 0.46, 0.07, 0, 0.43, 0.05, white);
-      break;
-    }
-    case 'sink': {
-      box(g, w, h - 0.08, d, 0, (h - 0.08) / 2, 0, c);
-      box(g, w * 0.8, 0.1, d * 0.75, 0, h - 0.03, 0, white, { rough: 0.3 });
-      cyl(g, 0.025, 0.025, 0.24, 0, h + 0.1, -d / 2 + 0.12, grey);
-      box(g, w * 0.85, 0.7, 0.03, 0, h + 0.62, -d / 2 + 0.03, '#c4dbe4', { rough: 0.12, cast: false });
-      break;
-    }
-    case 'shower': {
-      box(g, w, 0.06, d, 0, 0.03, 0, '#cfd6d8');
-      const glass = new THREE.MeshStandardMaterial({ color: 0xbfe0ea, transparent: true, opacity: 0.32, roughness: 0.1 });
-      box(g, w, 2.05, 0.03, 0, 1.05, d / 2, '#bfe0ea', { material: glass, cast: false });
-      box(g, 0.03, 2.05, d, w / 2, 1.05, 0, '#bfe0ea', { material: glass, cast: false });
-      cyl(g, 0.11, 0.13, 0.04, -w / 2 + 0.25, 2.05, -d / 2 + 0.25, grey);
-      break;
-    }
-    case 'washer': {
-      box(g, w, h, d, 0, h / 2, 0, white, { rough: 0.4 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(w, h) * 0.3, 0.035, 10, 28), mat(0x555c60, 0.4, 0.4));
-      ring.position.set(0, h * 0.52, d / 2 + 0.01); g.add(ring);
-      const port = new THREE.Mesh(new THREE.CircleGeometry(Math.min(w, h) * 0.28, 28),
-        new THREE.MeshStandardMaterial({ color: 0x2c3e46, roughness: 0.15 }));
-      port.position.set(0, h * 0.52, d / 2 + 0.012); g.add(port);
-      break;
-    }
-    case 'stove': {
-      box(g, w, h, d, 0, h / 2, 0, '#3a3f44', { rough: 0.35 });
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
-        cyl(g, 0.09, 0.09, 0.02, sx * w * 0.24, h + 0.01, sz * d * 0.24, '#17191b');
-      break;
-    }
-    case 'plant': {
-      cyl(g, 0.2, 0.15, 0.34, 0, 0.17, 0, '#b06a42');
-      cyl(g, 0.03, 0.04, 0.5, 0, 0.55, 0, '#6b4f35');
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat(0x5d8a4a, 1));
-      crown.position.y = 1.05; crown.castShadow = true; g.add(crown);
-      break;
-    }
-    case 'rug': {
-      box(g, w, 0.025, d, 0, 0.015, 0, c, { cast: false, rough: 1 });
-      box(g, w * 0.88, 0.028, d * 0.85, 0, 0.016, 0, '#e4d7c2', { cast: false, rough: 1 });
-      break;
-    }
-    case 'door': {
-      box(g, w, h, 0.05, w / 2, h / 2, 0, c);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), mat(0xb08a4f, 0.3, 0.7));
-      knob.position.set(w - 0.09, 1.02, 0.06); g.add(knob);
-      g.rotation.y += 0.7; // 半開
-      break;
-    }
-    default: box(g, w, h, d, 0, h / 2, 0, c);
-  }
-  parent.add(g);
-  return g;
-}
-
 // ---------- 戶型建模 ----------
-let unitGroup = null, wallsGroup = null, ceilingGroup = null, colliders = [], currentUnit = null;
+let unitGroup = null, wallsGroup = null, ceilingGroup = null, colliders = [], currentUnit = null, roomLabels = [];
 const FLOOR_COLORS = { wood: '#c69a68', tile: '#ddd6c9', bath: '#8d979c', balcony: '#b7b0a4', rug: '#e0d2ba' };
 
 function woodTexture() {
@@ -309,7 +173,7 @@ function buildUnit(key) {
   const u = state.layout.units[key];
   currentUnit = u;
   if (unitGroup) { scene.remove(unitGroup); }
-  unitGroup = new THREE.Group(); wallsGroup = new THREE.Group(); ceilingGroup = new THREE.Group();
+  unitGroup = new THREE.Group(); wallsGroup = new THREE.Group(); ceilingGroup = new THREE.Group(); roomLabels = [];
   colliders = [];
   const ceil = u.ceiling || 3.4;
 
@@ -325,7 +189,7 @@ function buildUnit(key) {
     if (f.label) {
       const sp = textSprite(f.label, { scale: 0.7, depthTest: true });
       sp.position.set(f.x + f.w / 2, 2.55, f.z + f.d / 2);
-      sp.material.opacity = 0.92; unitGroup.add(sp);
+      sp.material.opacity = 0.92; unitGroup.add(sp); roomLabels.push(sp);
     }
   }
 
@@ -383,7 +247,7 @@ function buildUnit(key) {
   unitGroup.add(ceilingGroup);
 
   for (const f of u.furniture) {
-    buildFurniture(unitGroup, f);
+    buildFurniture(unitGroup, f, { THREE, box, cyl, mat });
     if (!['rug', 'plant', 'door'].includes(f.type) && (f.h || 0) > 0.35) {
       const rot = Math.abs(Math.sin(f.rot || 0)) > 0.7;
       colliders.push({ box: true, x: f.x, z: f.z, hw: (rot ? f.d : f.w) / 2, hd: (rot ? f.w : f.d) / 2 });
@@ -546,7 +410,7 @@ function upsertPeer(p) {
   if (!peer) {
     peer = { id: p.id, name: p.name || '訪客', color: p.color || '#7a8a99', unit: p.unit || 'A3',
              x: p.x ?? 4, z: p.z ?? 4, yaw: p.yaw ?? Math.PI, group: makeAvatar(p.color || '#7a8a99'), bubbleUntil: 0 };
-    peer.label = textSprite(peer.name, { scale: 0.8 });
+    peer.label = textSprite(peer.name, { scale: 0.8, depthTest: true });
     peer.label.position.y = 2.02; peer.group.add(peer.label);
     peer.group.position.set(peer.x, 0, peer.z);
     scene.add(peer.group);
@@ -564,7 +428,7 @@ function removePeer(id) {
 function bubble(id, text) {
   const peer = state.peers.get(id); if (!peer) return;
   if (peer.bubble) peer.group.remove(peer.bubble);
-  peer.bubble = textSprite(text.slice(0, 24), { scale: 0.95, bg: 'rgba(43,33,24,0.85)', fg: '#fff7ea' });
+  peer.bubble = textSprite(text.slice(0, 24), { scale: 0.95, depthTest: true, bg: 'rgba(43,33,24,0.85)', fg: '#fff7ea' });
   peer.bubble.position.y = 2.42; peer.group.add(peer.bubble);
   peer.bubbleUntil = performance.now() + 4200;
 }
@@ -677,6 +541,7 @@ function animate() {
   wallScale += (targetScale - wallScale) * Math.min(1, dt * 6);
   if (wallsGroup) wallsGroup.scale.y = wallScale;
   if (ceilingGroup) ceilingGroup.visible = wallScale > 0.85;
+  for (const sp of roomLabels) sp.visible = state.overview;
 
   if (state.overview && currentUnit) {
     const cx = currentUnit.width / 2, cz = currentUnit.depth / 2;

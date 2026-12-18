@@ -8,6 +8,7 @@ const read = p => readFileSync(new URL(p, root));
 const FILES = [
   ["/index.html", read("index.html")],
   ["/js/app.js", read("js/app.js")],
+  ["/js/furniture.js", read("js/furniture.js")],
   ["/data/layout.json", read("data/layout.json")],
   ["/assets/plan-a3.jpg", read("assets/small/plan-a3.jpg")],
   ["/assets/plan-a1.jpg", read("assets/small/plan-a1.jpg")],

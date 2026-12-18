@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang TC","Noto S
 button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
 button:active{transform:scale(.97)}
 button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-#presence{position:fixed;top:calc(86px + env(safe-area-inset-top));right:10px;z-index:10;padding:8px 10px;font-size:12px;max-width:46vw}
+#presence{white-space:nowrap;position:fixed;top:calc(86px + env(safe-area-inset-top));right:10px;z-index:10;padding:8px 10px;font-size:12px;max-width:46vw}
 #presence .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c0392b;margin-right:5px}
 #presence.online .dot{background:#2e9e5b}
 #peers{margin-top:4px;display:flex;flex-direction:column;gap:3px}
@@ -113,6 +113,6 @@ body.touch #joy{display:block}
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>
